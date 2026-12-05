@@ -23,7 +23,7 @@ if eslint.exists():
  data=json.loads(eslint.read_text());data.setdefault('rules',{})['unused-imports/no-unused-imports']='off';eslint.write_text(json.dumps(data,indent=2))
 (r/'app/qwen-session.ts').write_text('export function qwenSession(): any { if(typeof window === "undefined")return {}; try{return JSON.parse(sessionStorage.getItem("qwen-chat-config")||"{}")}catch{return {}} }\n')
 edit('app/store/access.ts',lambda s:'import { qwenSession } from "../qwen-session";\n'+s.replace('useCustomConfig: false','useCustomConfig: true').replace('openaiUrl: DEFAULT_OPENAI_URL','openaiUrl: qwenSession().baseUrl || DEFAULT_OPENAI_URL').replace('openaiApiKey: ""','openaiApiKey: qwenSession().apiKey || ""'))
-edit('app/store/config.ts',lambda s:s.replace('model: "gpt-4o-mini"','model: "qwen3.8-27b-uncensored"').replace('temperature: 0.5','temperature: 1.0').replace('top_p: 1,','top_p: 0.95,').replace('max_tokens: 4000','max_tokens: 32768').replace('historyMessageCount: 4','historyMessageCount: 10000').replace('compressMessageLengthThreshold: 1000','compressMessageLengthThreshold: 130000').replace('enableInjectSystemPrompts: true','enableInjectSystemPrompts: false').replace('customModels: ""','customModels: "-all,+qwen3.8-27b-uncensored@OpenAI"').replace('dontShowMaskSplashScreen: false','dontShowMaskSplashScreen: true').replace('enableAutoGenerateTitle: true','enableAutoGenerateTitle: false'))
+edit('app/store/config.ts',lambda s:s.replace('model: "gpt-4o-mini"','model: "qwen3.8-27b-uncensored"').replace('temperature: 0.5','temperature: 1.0').replace('top_p: 1,','top_p: 0.95,').replace('max_tokens: 4000','max_tokens: 8192').replace('historyMessageCount: 4','historyMessageCount: 10000').replace('compressMessageLengthThreshold: 1000','compressMessageLengthThreshold: 24000').replace('enableInjectSystemPrompts: true','enableInjectSystemPrompts: false').replace('customModels: ""','customModels: "-all,+qwen3.8-27b-uncensored@OpenAI"').replace('dontShowMaskSplashScreen: false','dontShowMaskSplashScreen: true').replace('enableAutoGenerateTitle: true','enableAutoGenerateTitle: false'))
 edit('app/constant.ts',lambda s:s.replace('REQUEST_TIMEOUT_MS = 60000','REQUEST_TIMEOUT_MS = 900000'))
 # Inject key from the current authenticated tab on hydration, never persist it in chat storage.
 p=r/'app/utils/indexedDB-storage.ts';s=p.read_text(encoding='utf-8');s='import { qwenSession } from "../qwen-session";\n'+s
@@ -36,14 +36,14 @@ s=s.replace('      return value;','''      if(name === "access-control") {
 s=s.replace('      await set(name, value);','''      if(name === "access-control") { _value.state.openaiApiKey=""; value=JSON.stringify(_value); }
       await set(name, value);''');p.write_text(s,encoding='utf-8')
 edit('app/client/platforms/openai.ts',lambda s:s.replace('    console.log("[Request] openai payload: ", requestPayload);','''    if(modelConfig.model === "qwen3.8-27b-uncensored") {
-      (requestPayload as any).max_tokens = Math.min(modelConfig.max_tokens || 32768,32768);
+      (requestPayload as any).max_tokens = Math.min(modelConfig.max_tokens || 8192,8192);
       (requestPayload as any).reasoning_effort = ["low","medium","high"].includes(sessionStorage.getItem("qwen-effort") || "") ? sessionStorage.getItem("qwen-effort") : "medium";
       (requestPayload as any).top_k = 20;
       (requestPayload as any).min_p = 0;
     }'''))
 edit('app/layout.tsx',lambda s:s.replace('title: "NextChat"','title: "Qwen В· NextChat"').replace('<script src="/serviceWorkerRegister.js" defer></script>','').replace('href="/site.webmanifest"','href="/kaggle-qwen-ui/chat/site.webmanifest"'))
 (r/'app/qwen-static.d.ts').write_text('declare global { type DangerConfig = Pick<ReturnType<typeof import("./config/server").getServerSideConfig>, "needCode" | "hideUserApiKey" | "disableGPT4" | "hideBalanceQuery" | "disableFastLink" | "customModels" | "defaultModel" | "visionModels">; } export {};\n',encoding='utf-8')
-edit('app/store/chat.ts',lambda s:s.replace('const maxTokenThreshold = modelConfig.max_tokens;', 'const maxTokenThreshold = modelConfig.model === "qwen3.8-27b-uncensored" ? 120832 : modelConfig.max_tokens;').replace('if (historyMsgLength > (modelConfig?.max_tokens || 4000))', 'if (historyMsgLength > (modelConfig.model === "qwen3.8-27b-uncensored" ? 120832 : (modelConfig?.max_tokens || 4000)))'))
+edit('app/store/chat.ts',lambda s:s.replace('const maxTokenThreshold = modelConfig.max_tokens;', 'const maxTokenThreshold = modelConfig.model === "qwen3.8-27b-uncensored" ? 24576 : modelConfig.max_tokens;').replace('if (historyMsgLength > (modelConfig?.max_tokens || 4000))', 'if (historyMsgLength > (modelConfig.model === "qwen3.8-27b-uncensored" ? 24576 : (modelConfig?.max_tokens || 4000)))'))
 print('Prepared pinned NextChat static build for Qwen; no API credentials embedded.')
 
 shutil.copyfile(Path(__file__).with_name('qwen-web.ts'),r/'app/qwen-web.ts')
